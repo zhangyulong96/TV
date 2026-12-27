@@ -88,11 +88,27 @@ public class History implements Diffable<History> {
     }
 
     public static List<History> get() {
-        return get(VodConfig.getCid());
+        String source = currentSource();
+        if (source == null) return Collections.emptyList();
+        return get(VodConfig.getCid(), source);
     }
 
     public static List<History> get(int cid) {
         return AppDatabase.get().getHistoryDao().find(cid, System.currentTimeMillis() - Constant.HISTORY_TIME);
+    }
+
+    public static List<History> get(int cid, String source) {
+        return get(cid).stream().filter(item -> item.isFrom(source)).toList();
+    }
+
+    @Nullable
+    private static String currentSource() {
+        Site site = VodConfig.get().getHome();
+        return site == null || TextUtils.isEmpty(site.getKey()) ? null : site.getKey();
+    }
+
+    private boolean isFrom(String source) {
+        return source != null && source.equals(getSiteKey());
     }
 
     public static History find(String key) {
@@ -101,10 +117,16 @@ public class History implements Diffable<History> {
 
     public static List<History> findByName(String name) {
         try {
-            return AppDatabase.get().getHistoryDao().findByName(VodConfig.getCid(), name);
+            String source = currentSource();
+            if (source == null) return Collections.emptyList();
+            return AppDatabase.get().getHistoryDao().findByName(VodConfig.getCid(), name).stream().filter(item -> item.isFrom(source)).toList();
         } catch (Exception e) {
             return Collections.emptyList();
         }
+    }
+
+    private List<History> findSameSourceByName() {
+        return AppDatabase.get().getHistoryDao().findByName(getCid(), getVodName()).stream().filter(item -> item.isFrom(getSiteKey())).toList();
     }
 
     public static void delete(int cid) {
@@ -115,12 +137,19 @@ public class History implements Diffable<History> {
         Task.executeSerial(() -> delete(cid));
     }
 
+    public static void clearCurrent() {
+        String source = currentSource();
+        if (source == null) return;
+        int cid = VodConfig.getCid();
+        Task.executeSerial(() -> AppDatabase.get().getHistoryDao().deleteSource(cid, source + AppDatabase.SYMBOL));
+    }
+
     public static void sync(List<History> targets) {
         targets.forEach(History::sync);
     }
 
     private void sync() {
-        List<History> items = findByName(getVodName());
+        List<History> items = findSameSourceByName();
         if (items.isEmpty()) {
             cid(VodConfig.getCid()).save();
         } else {
@@ -349,7 +378,7 @@ public class History implements Diffable<History> {
     }
 
     private History merge(boolean force) {
-        return mergeFrom(findByName(getVodName()), force);
+        return mergeFrom(findSameSourceByName(), force);
     }
 
     private History mergeFrom(List<History> items, boolean force) {
@@ -389,7 +418,7 @@ public class History implements Diffable<History> {
         if (first == null) return;
         setVodFlag(first.getFlag());
         if (!first.getEpisodes().isEmpty()) setVodRemarks(first.getEpisodes().get(0).getName());
-        for (History item : findByName(getVodName())) {
+        for (History item : findSameSourceByName()) {
             if (getPosition() >= 0) break;
             findEpisode(item, flags);
         }

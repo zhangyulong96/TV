@@ -355,7 +355,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
 
     private void clearHistory() {
         mAdapter.removeItems(getHistoryIndex(), 1);
-        History.clear(VodConfig.getCid());
+        History.clearCurrent();
         mPresenter.setDelete(false);
         mHistoryAdapter.clear();
     }
@@ -395,6 +395,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
             case HOME:
                 getVideo();
                 setTitle();
+                getHistory();
                 break;
             case HISTORY:
                 getHistory();

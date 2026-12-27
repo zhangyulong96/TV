@@ -28,6 +28,9 @@ public abstract class HistoryDao extends BaseDao<History> {
     @Query("DELETE FROM History WHERE cid = :cid")
     public abstract void delete(int cid);
 
+    @Query("DELETE FROM History WHERE cid = :cid AND substr(`key`, 1, length(:prefix)) = :prefix")
+    public abstract void deleteSource(int cid, String prefix);
+
     @Query("DELETE FROM History")
     public abstract void delete();
 }
