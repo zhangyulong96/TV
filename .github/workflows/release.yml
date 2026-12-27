@@ -83,7 +83,7 @@ jobs:
           PY
 
       - name: 构建发行版 APK
-        run: ./gradlew :app:assembleLeanbackRelease :app:assembleMobileRelease -PtvCompileSdk=36 -PtvTargetSdk=36 --no-daemon
+        run: bash ./gradlew :app:assembleLeanbackRelease :app:assembleMobileRelease -PtvCompileSdk=36 -PtvTargetSdk=36 --no-daemon
 
       - name: 收集 APK
         run: |
