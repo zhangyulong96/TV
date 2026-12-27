@@ -1,0 +1,101 @@
+name: 自动构建并发布电视与手机客户端
+
+on:
+  push:
+    branches: [develope]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 配置 Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: 配置 Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: 安装编译 SDK
+        run: |
+          sdkmanager --install "platforms;android-37" "build-tools;37.0.0"
+          yes | sdkmanager --licenses >/dev/null || true
+
+      - name: 准备签名密钥
+        env:
+          KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE_BASE64" && test -n "$KEY_ALIAS" && test -n "$STORE_PASSWORD" && test -n "$KEY_PASSWORD"
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/filmgw.jks"
+          cat > local.properties <<EOF
+          sdk.dir=$ANDROID_HOME
+          storeFile=$RUNNER_TEMP/filmgw.jks
+          keyAlias=$KEY_ALIAS
+          storePassword=$STORE_PASSWORD
+          keyPassword=$KEY_PASSWORD
+          EOF
+          keytool -list -v -keystore "$RUNNER_TEMP/filmgw.jks" -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" | head -n 8
+
+      - name: 递增版本号
+        id: version
+        run: |
+          python3 - <<'PY'
+          import json, os, re, urllib.request
+          token = os.environ['GH_TOKEN']
+          req = urllib.request.Request(
+              'https://api.github.com/repos/zhangyulong96/TV/releases/latest',
+              headers={'Authorization': f'Bearer {token}', 'Accept': 'application/vnd.github+json'})
+          try:
+              with urllib.request.urlopen(req, timeout=15) as resp:
+                  tag = json.load(resp).get('tag_name', 'v5.9.9')
+          except Exception:
+              tag = 'v5.9.9'
+          m = re.match(r'^v?(\d+)\.(\d+)\.(\d+)$', tag)
+          major, minor, patch = (int(m.group(1)), int(m.group(2)), int(m.group(3))) if m else (5, 9, 9)
+          patch += 1
+          code = major * 100 + minor * 10 + patch
+          name = f'{major}.{minor}.{patch}'
+          path = 'app/build.gradle'
+          text = open(path, encoding='utf-8').read()
+          text = re.sub(r'versionCode\s+\d+', f'versionCode {code}', text, count=1)
+          text = re.sub(r'versionName\s+"[^"]+"', f'versionName "{name}"', text, count=1)
+          open(path, 'w', encoding='utf-8').write(text)
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
+              out.write(f'name={name}\ncode={code}\n')
+          print(f'版本 {name} ({code})，基于上一个发布 {tag}')
+          PY
+
+      - name: 构建发行版 APK
+        run: ./gradlew :app:assembleLeanbackRelease :app:assembleMobileRelease --no-daemon
+
+      - name: 收集 APK
+        run: |
+          mkdir -p release-apk
+          find app/build/outputs/leanback/release app/build/outputs/mobile/release -maxdepth 1 -name '*.apk' -exec cp {} release-apk/ \; 2>/dev/null || true
+          find app/build/outputs/apk -name '*.apk' -path '*release*' -exec cp {} release-apk/ \; 2>/dev/null || true
+          ls -lh release-apk/
+          test "$(find release-apk -name '*.apk' | wc -l)" -ge 4
+
+      - name: 创建 GitHub Release
+        env:
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+        run: |
+          gh release create "v${VERSION_NAME}" release-apk/*.apk \
+            --title "影视客户端 v${VERSION_NAME}" \
+            --notes "自动构建发布（versionCode ${VERSION_CODE}）。签名与历史版本一致，电视/手机应用内直接升级可保留配置、收藏与观看历史。"
