@@ -31,8 +31,10 @@ import com.google.gson.JsonObject;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -144,10 +146,6 @@ public class VodConfig extends BaseConfig {
 
     @Override
     protected void load(Config config) throws Throwable {
-        if (Setting.isEggUnlocked() && Setting.isShowAdult()) {
-            loadMerged(config);
-            return;
-        }
         boolean node = NodeRuntime.isConfig(config.getUrl());
         NodeRuntime runtime = NodeRuntime.get();
         if (!node) runtime.clear();
@@ -156,56 +154,38 @@ public class VodConfig extends BaseConfig {
             if (node) loaded = runtime.loadConfig(config.getUrl());
             String json = node ? loaded.json() : Decoder.getJson(UrlUtil.convert(config.getUrl()), TAG);
             runtime.prune(loaded, Config.getAll(VOD).stream().map(Config::getUrl).toList(), config.getUrl());
-            checkJson(config, Json.parse(json).getAsJsonObject(), loaded);
+            JsonObject object = Json.parse(json).getAsJsonObject();
+            applySourcePreferences(object);
+            checkJson(config, object, loaded);
         } catch (Throwable e) {
             if (node) runtime.fail(loaded);
             throw e;
         }
     }
 
-    private void loadMerged(Config config) throws Throwable {
-        boolean showNormal = Setting.isShowNormal();
-        boolean showAdult = Setting.isShowAdult();
-        if (!showNormal && !showAdult) showNormal = true;
-        JsonObject base = null;
-        JsonArray sites = new JsonArray();
-        if (showNormal) {
-            JsonObject normal = fetchConfig(config.getUrl());
-            if (normal != null) {
-                base = normal;
-                addSites(sites, normal);
-            }
-        }
-        if (showAdult) {
-            String adultUrl = Setting.getAdultConfig();
-            if (TextUtils.isEmpty(adultUrl)) adultUrl = EasterEgg.resolveAdultUrl();
-            if (!TextUtils.isEmpty(adultUrl)) {
-                JsonObject adult = fetchConfig(adultUrl);
-                if (adult != null) {
-                    if (base == null) base = adult;
-                    addSites(sites, adult);
-                }
-            }
-        }
-        if (base == null) throw new Exception("Config is empty");
-        base.add("sites", sites);
-        parseConfig(config, base);
-    }
-
-    private JsonObject fetchConfig(String url) throws Throwable {
-        String json = Decoder.getJson(UrlUtil.convert(url), TAG);
-        JsonObject object = Json.parse(json).getAsJsonObject();
-        if (object.has("msg")) throw new Exception(object.get("msg").getAsString());
-        return object;
-    }
-
-    private void addSites(JsonArray target, JsonObject object) {
-        if (!object.has("sites")) return;
+    private void applySourcePreferences(JsonObject object) {
         JsonElement element = object.get("sites");
-        if (!element.isJsonArray()) return;
-        for (JsonElement item : element.getAsJsonArray()) {
-            if (!target.contains(item)) target.add(item);
+        if (element == null || !element.isJsonArray()) return;
+        JsonArray sites = element.getAsJsonArray();
+        EasterEgg.rememberSources(sites);
+        if (!Setting.isEggUnlocked()) return;
+        Set<String> hidden = Setting.getHiddenSources();
+        if (hidden.isEmpty()) return;
+        Set<String> available = new HashSet<>();
+        for (JsonElement item : sites) {
+            if (item.isJsonObject()) available.add(EasterEgg.sourceKey(item.getAsJsonObject()));
         }
+        // Gateway is the authority for what exists. If all current gateway
+        // sources were previously unchecked, show the gateway's list instead
+        // of leaving the app without any usable config.
+        if (available.isEmpty() || available.stream().allMatch(hidden::contains)) return;
+        JsonArray visible = new JsonArray();
+        for (JsonElement item : sites) {
+            if (!item.isJsonObject() || !hidden.contains(EasterEgg.sourceKey(item.getAsJsonObject()))) {
+                visible.add(item);
+            }
+        }
+        if (!visible.isEmpty()) object.add("sites", visible);
     }
 
     @Override

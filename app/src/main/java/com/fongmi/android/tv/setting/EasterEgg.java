@@ -1,14 +1,20 @@
 package com.fongmi.android.tv.setting;
 
-import android.net.Uri;
 import android.text.TextUtils;
 import android.view.KeyEvent;
 
-import com.fongmi.android.tv.api.config.VodConfig;
-import com.fongmi.android.tv.bean.Site;
+import com.github.catvod.utils.Json;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Deque;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 public class EasterEgg {
 
@@ -24,8 +30,19 @@ public class EasterEgg {
 
     private static final Deque<KeyTap> keys = new ArrayDeque<>();
     private static final Deque<Long> taps = new ArrayDeque<>();
+    private static volatile List<Source> sources = Collections.emptyList();
 
     private record KeyTap(int code, long time) {
+    }
+
+    public static class Source {
+        public final String key;
+        public final String name;
+
+        public Source(String key, String name) {
+            this.key = key;
+            this.name = name;
+        }
     }
 
     public static boolean onKey(KeyEvent event) {
@@ -41,7 +58,6 @@ public class EasterEgg {
             keys.clear();
         }
         Setting.putEggUnlocked(true);
-        ensureAdultUrl();
         return true;
     }
 
@@ -54,27 +70,32 @@ public class EasterEgg {
             taps.clear();
         }
         Setting.putEggUnlocked(true);
-        ensureAdultUrl();
         return true;
     }
 
-    public static String resolveAdultUrl() {
-        String custom = Setting.getAdultConfig();
-        if (!TextUtils.isEmpty(custom)) return custom;
-        for (Site site : VodConfig.get().getSites()) {
-            String api = site.getApi();
-            if (TextUtils.isEmpty(api)) continue;
-            Uri uri = Uri.parse(api);
-            if (uri.getScheme() == null || uri.getHost() == null) continue;
-            String base = uri.getScheme() + "://" + uri.getHost() + (uri.getPort() > 0 ? ":" + uri.getPort() : "");
-            String dev = uri.getQueryParameter("dev");
-            return base + "/api/config/adult" + (TextUtils.isEmpty(dev) ? "" : "?dev=" + dev);
-        }
-        return "";
+    public static String sourceKey(JsonObject site) {
+        String key = Json.safeString(site, "key").trim();
+        if (!TextUtils.isEmpty(key)) return key;
+        String api = Json.safeString(site, "api").trim();
+        if (!TextUtils.isEmpty(api)) return api;
+        return Json.safeString(site, "name").trim();
     }
 
-    public static void ensureAdultUrl() {
-        String url = resolveAdultUrl();
-        if (!TextUtils.isEmpty(url) && !url.equals(Setting.getAdultConfig())) Setting.putAdultConfig(url);
+    public static void rememberSources(JsonArray sites) {
+        List<Source> next = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (JsonElement element : sites) {
+            if (!element.isJsonObject()) continue;
+            JsonObject site = element.getAsJsonObject();
+            String key = sourceKey(site);
+            if (TextUtils.isEmpty(key) || !seen.add(key)) continue;
+            String name = Json.safeString(site, "name").trim();
+            next.add(new Source(key, TextUtils.isEmpty(name) ? key : name));
+        }
+        sources = Collections.unmodifiableList(next);
+    }
+
+    public static List<Source> getSources() {
+        return sources;
     }
 }

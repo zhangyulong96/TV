@@ -1,8 +1,14 @@
 package com.fongmi.android.tv.setting;
 
+import android.text.TextUtils;
+
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.github.catvod.utils.Prefers;
+
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
 
 public class Setting {
 
@@ -145,27 +151,13 @@ public class Setting {
         Prefers.put("egg_unlocked", unlocked);
     }
 
-    public static boolean isShowNormal() {
-        return Prefers.getBoolean("egg_show_normal", true);
+    public static Set<String> getHiddenSources() {
+        String raw = Prefers.getString("egg_hidden_sources");
+        if (TextUtils.isEmpty(raw)) return new HashSet<>();
+        return new HashSet<>(Arrays.asList(raw.split("\n")));
     }
 
-    public static void putShowNormal(boolean show) {
-        Prefers.put("egg_show_normal", show);
-    }
-
-    public static boolean isShowAdult() {
-        return Prefers.getBoolean("egg_show_adult", false);
-    }
-
-    public static void putShowAdult(boolean show) {
-        Prefers.put("egg_show_adult", show);
-    }
-
-    public static String getAdultConfig() {
-        return Prefers.getString("egg_adult_config");
-    }
-
-    public static void putAdultConfig(String url) {
-        Prefers.put("egg_adult_config", url);
+    public static void putHiddenSources(Set<String> hidden) {
+        Prefers.put("egg_hidden_sources", hidden == null ? "" : TextUtils.join("\n", hidden));
     }
 }

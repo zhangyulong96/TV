@@ -290,9 +290,8 @@
     <string name="setting_off">關</string>
     <string name="setting_on">開</string>
     <string name="egg_settings">點播設定</string>
-    <string name="egg_show_normal">正常搜尋點播</string>
-    <string name="egg_show_adult">成人點播</string>
     <string name="egg_at_least_one">至少保留一點播</string>
+    <string name="egg_no_source">網關未下發可用來源</string>
 
     <string name="module_bdj">BD-J</string>
     <string name="module_description_mpv">可選為播放核心，支援 mpv.conf 自訂設定與 Lua 腳本。</string>
