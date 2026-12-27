@@ -16,6 +16,8 @@ import com.fongmi.android.tv.bean.Site;
 import com.fongmi.android.tv.event.ConfigEvent;
 import com.fongmi.android.tv.event.RefreshEvent;
 import com.fongmi.android.tv.impl.Callback;
+import com.fongmi.android.tv.setting.EasterEgg;
+import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.utils.UrlUtil;
 import com.github.catvod.bean.Doh;
 import com.github.catvod.bean.Header;
@@ -23,6 +25,8 @@ import com.github.catvod.bean.Proxy;
 import com.github.catvod.runtime.NodeRuntimeApi;
 import com.github.catvod.utils.Decoder;
 import com.github.catvod.utils.Json;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
 import java.util.ArrayList;
@@ -140,6 +144,10 @@ public class VodConfig extends BaseConfig {
 
     @Override
     protected void load(Config config) throws Throwable {
+        if (Setting.isEggUnlocked() && Setting.isShowAdult()) {
+            loadMerged(config);
+            return;
+        }
         boolean node = NodeRuntime.isConfig(config.getUrl());
         NodeRuntime runtime = NodeRuntime.get();
         if (!node) runtime.clear();
@@ -152,6 +160,51 @@ public class VodConfig extends BaseConfig {
         } catch (Throwable e) {
             if (node) runtime.fail(loaded);
             throw e;
+        }
+    }
+
+    private void loadMerged(Config config) throws Throwable {
+        boolean showNormal = Setting.isShowNormal();
+        boolean showAdult = Setting.isShowAdult();
+        if (!showNormal && !showAdult) showNormal = true;
+        JsonObject base = null;
+        JsonArray sites = new JsonArray();
+        if (showNormal) {
+            JsonObject normal = fetchConfig(config.getUrl());
+            if (normal != null) {
+                base = normal;
+                addSites(sites, normal);
+            }
+        }
+        if (showAdult) {
+            String adultUrl = Setting.getAdultConfig();
+            if (TextUtils.isEmpty(adultUrl)) adultUrl = EasterEgg.resolveAdultUrl();
+            if (!TextUtils.isEmpty(adultUrl)) {
+                JsonObject adult = fetchConfig(adultUrl);
+                if (adult != null) {
+                    if (base == null) base = adult;
+                    addSites(sites, adult);
+                }
+            }
+        }
+        if (base == null) throw new Exception("Config is empty");
+        base.add("sites", sites);
+        parseConfig(config, base);
+    }
+
+    private JsonObject fetchConfig(String url) throws Throwable {
+        String json = Decoder.getJson(UrlUtil.convert(url), TAG);
+        JsonObject object = Json.parse(json).getAsJsonObject();
+        if (object.has("msg")) throw new Exception(object.get("msg").getAsString());
+        return object;
+    }
+
+    private void addSites(JsonArray target, JsonObject object) {
+        if (!object.has("sites")) return;
+        JsonElement element = object.get("sites");
+        if (!element.isJsonArray()) return;
+        for (JsonElement item : element.getAsJsonArray()) {
+            if (!target.contains(item)) target.add(item);
         }
     }
 

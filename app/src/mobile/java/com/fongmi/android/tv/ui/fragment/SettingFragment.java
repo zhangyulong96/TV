@@ -28,8 +28,10 @@ import com.fongmi.android.tv.impl.LiveListener;
 import com.fongmi.android.tv.impl.SiteListener;
 import com.fongmi.android.tv.setting.PlayerSetting;
 import com.fongmi.android.tv.setting.Setting;
+import com.fongmi.android.tv.setting.EasterEgg;
 import com.fongmi.android.tv.ui.activity.HomeActivity;
 import com.fongmi.android.tv.ui.base.BaseFragment;
+import com.fongmi.android.tv.ui.dialog.EggSettingsDialog;
 import com.fongmi.android.tv.ui.dialog.ConfigDialog;
 import com.fongmi.android.tv.ui.dialog.DeviceConnectDialog;
 import com.fongmi.android.tv.ui.dialog.HistoryDialog;
@@ -126,6 +128,7 @@ public class SettingFragment extends BaseFragment implements ConfigListener, Sit
         mBinding.module.setOnClickListener(this::onModule);
         mBinding.restore.setOnClickListener(this::onRestore);
         mBinding.version.setOnClickListener(this::onVersion);
+        mBinding.versionText.setOnClickListener(this::onVersionTap);
         mBinding.vod.setOnLongClickListener(this::onVodEdit);
         mBinding.vodHome.setOnClickListener(this::onVodHome);
         mBinding.live.setOnLongClickListener(this::onLiveEdit);
@@ -262,6 +265,10 @@ public class SettingFragment extends BaseFragment implements ConfigListener, Sit
 
     private void onVersion(View view) {
         Updater.get().start(requireActivity(), true);
+    }
+
+    private void onVersionTap(View view) {
+        if (EasterEgg.onTap()) EggSettingsDialog.show(requireActivity());
     }
 
     private void setWallDefault(View view) {

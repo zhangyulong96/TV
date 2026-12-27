@@ -136,4 +136,36 @@ public class Setting {
     public static void putZhuyin(boolean zhuyin) {
         Prefers.put("zhuyin", zhuyin);
     }
+
+    public static boolean isEggUnlocked() {
+        return Prefers.getBoolean("egg_unlocked");
+    }
+
+    public static void putEggUnlocked(boolean unlocked) {
+        Prefers.put("egg_unlocked", unlocked);
+    }
+
+    public static boolean isShowNormal() {
+        return Prefers.getBoolean("egg_show_normal", true);
+    }
+
+    public static void putShowNormal(boolean show) {
+        Prefers.put("egg_show_normal", show);
+    }
+
+    public static boolean isShowAdult() {
+        return Prefers.getBoolean("egg_show_adult", false);
+    }
+
+    public static void putShowAdult(boolean show) {
+        Prefers.put("egg_show_adult", show);
+    }
+
+    public static String getAdultConfig() {
+        return Prefers.getString("egg_adult_config");
+    }
+
+    public static void putAdultConfig(String url) {
+        Prefers.put("egg_adult_config", url);
+    }
 }

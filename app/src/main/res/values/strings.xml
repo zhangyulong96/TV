@@ -290,6 +290,11 @@
     <string name="setting_choose">Choose</string>
     <string name="setting_off">Off</string>
     <string name="setting_on">On</string>
+    <string name="egg_settings">Playback sources</string>
+    <string name="egg_show_normal">Standard VOD</string>
+    <string name="egg_show_adult">Adult VOD</string>
+    <string name="egg_adult_config">Adult config URL</string>
+    <string name="egg_at_least_one">Keep at least one source enabled</string>
 
     <string name="module_bdj">BD-J</string>
     <string name="module_ocr" translatable="false">OCR</string>
