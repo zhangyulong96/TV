@@ -292,7 +292,6 @@
     <string name="egg_settings">点播设置</string>
     <string name="egg_show_normal">正常搜索点播</string>
     <string name="egg_show_adult">成人点播</string>
-    <string name="egg_adult_config">成人配置地址</string>
     <string name="egg_at_least_one">至少保留一项点播</string>
 
     <string name="module_bdj">BD-J</string>

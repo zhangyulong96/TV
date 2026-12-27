@@ -1,8 +1,6 @@
 package com.fongmi.android.tv.ui.dialog;
 
 import android.app.Activity;
-import android.text.InputType;
-import android.widget.EditText;
 
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.api.config.VodConfig;
@@ -21,7 +19,6 @@ public class EggSettingsDialog {
         new MaterialAlertDialogBuilder(activity)
                 .setTitle(R.string.egg_settings)
                 .setMultiChoiceItems(items, checked, (dialog, which, isChecked) -> checked[which] = isChecked)
-                .setNeutralButton(R.string.egg_adult_config, (dialog, which) -> showUrlDialog(activity))
                 .setNegativeButton(R.string.dialog_negative, null)
                 .setPositiveButton(R.string.dialog_positive, (dialog, which) -> {
                     if (!checked[0] && !checked[1]) {
@@ -48,19 +45,6 @@ public class EggSettingsDialog {
                         }
                     });
                 })
-                .show();
-    }
-
-    private static void showUrlDialog(Activity activity) {
-        EditText input = new EditText(activity);
-        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        input.setText(Setting.getAdultConfig());
-        input.setHint(R.string.egg_adult_config);
-        new MaterialAlertDialogBuilder(activity)
-                .setTitle(R.string.egg_adult_config)
-                .setView(input)
-                .setNegativeButton(R.string.dialog_negative, null)
-                .setPositiveButton(R.string.dialog_positive, (dialog, which) -> Setting.putAdultConfig(input.getText().toString().trim()))
                 .show();
     }
 }

@@ -74,9 +74,7 @@ public class EasterEgg {
     }
 
     public static void ensureAdultUrl() {
-        if (TextUtils.isEmpty(Setting.getAdultConfig())) {
-            String url = resolveAdultUrl();
-            if (!TextUtils.isEmpty(url)) Setting.putAdultConfig(url);
-        }
+        String url = resolveAdultUrl();
+        if (!TextUtils.isEmpty(url) && !url.equals(Setting.getAdultConfig())) Setting.putAdultConfig(url);
     }
 }
