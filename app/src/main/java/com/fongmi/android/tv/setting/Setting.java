@@ -3,6 +3,8 @@ package com.fongmi.android.tv.setting;
 import android.text.TextUtils;
 
 import com.fongmi.android.tv.R;
+import com.fongmi.android.tv.api.config.VodConfig;
+import com.fongmi.android.tv.bean.Site;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.github.catvod.utils.Prefers;
 
@@ -47,6 +49,19 @@ public class Setting {
 
     public static void putKeyword(String keyword) {
         Prefers.put("keyword", keyword);
+    }
+
+    public static String getCurrentSource() {
+        Site site = VodConfig.get().getHome();
+        return site == null || TextUtils.isEmpty(site.getKey()) ? "" : site.getKey();
+    }
+
+    public static String getKeyword(String source) {
+        return Prefers.getString("keyword_" + source);
+    }
+
+    public static void putKeyword(String source, String keyword) {
+        Prefers.put("keyword_" + source, keyword);
     }
 
     public static String getHot() {

@@ -34,8 +34,9 @@ public class RecordAdapter extends RecyclerView.Adapter<RecordAdapter.ViewHolder
     }
 
     private List<String> getItems() {
-        if (Setting.getKeyword().isEmpty()) return new ArrayList<>();
-        return App.gson().fromJson(Setting.getKeyword(), TypeToken.getParameterized(List.class, String.class).getType());
+        String keyword = Setting.getKeyword(Setting.getCurrentSource());
+        if (keyword.isEmpty()) return new ArrayList<>();
+        return App.gson().fromJson(keyword, TypeToken.getParameterized(List.class, String.class).getType());
     }
 
     private void checkToAdd(String item) {
@@ -48,7 +49,7 @@ public class RecordAdapter extends RecyclerView.Adapter<RecordAdapter.ViewHolder
         checkToAdd(item);
         notifyDataSetChanged();
         listener.onDataChanged(getItemCount());
-        Setting.putKeyword(App.gson().toJson(mItems));
+        Setting.putKeyword(Setting.getCurrentSource(), App.gson().toJson(mItems));
     }
 
     @Override
@@ -84,7 +85,7 @@ public class RecordAdapter extends RecyclerView.Adapter<RecordAdapter.ViewHolder
             mItems.remove(getLayoutPosition());
             notifyItemRemoved(getLayoutPosition());
             listener.onDataChanged(getItemCount());
-            Setting.putKeyword(App.gson().toJson(mItems));
+            Setting.putKeyword(Setting.getCurrentSource(), App.gson().toJson(mItems));
             return true;
         }
     }

@@ -8,6 +8,7 @@ import androidx.annotation.Nullable;
 import androidx.media3.common.MediaItem;
 
 import com.fongmi.android.tv.api.config.VodConfig;
+import com.fongmi.android.tv.bean.Site;
 import com.github.catvod.utils.Task;
 import com.github.catvod.utils.Trans;
 import com.google.common.collect.ImmutableList;
@@ -48,6 +49,7 @@ final class BrowseSearch {
     static ImmutableList<MediaItem> search(@NonNull String query) {
         String keyword = key(query);
         if (TextUtils.isEmpty(keyword) || Thread.currentThread().isInterrupted()) return ImmutableList.of();
+        String cacheKey = cacheKey(keyword);
         int current;
         synchronized (results) {
             current = generation;
@@ -56,7 +58,7 @@ final class BrowseSearch {
         synchronized (results) {
             if (current != generation || Thread.currentThread().isInterrupted()) return ImmutableList.of();
         }
-        List<ListenableFuture<List<MediaItem>>> futures = submitSearches(query, keyword);
+        List<ListenableFuture<List<MediaItem>>> futures = submitSearches(query);
         synchronized (results) {
             if (current == generation) requests.addAll(futures);
             else futures.forEach(future -> future.cancel(true));
@@ -65,16 +67,20 @@ final class BrowseSearch {
         synchronized (results) {
             requests.removeAll(futures);
             if (current != generation || Thread.currentThread().isInterrupted()) return ImmutableList.of();
-            results.put(keyword, matches);
+            results.put(cacheKey, matches);
             matches.forEach(item -> items.put(item.mediaId, item));
         }
         return matches;
     }
 
-    private static List<ListenableFuture<List<MediaItem>>> submitSearches(String query, String keyword) {
+    private static List<ListenableFuture<List<MediaItem>>> submitSearches(String query) {
         List<ListenableFuture<List<MediaItem>>> futures = new ArrayList<>();
+        String keyword = key(query);
         futures.add(Task.largeExecutor().submit(() -> LiveBrowse.search(keyword)));
-        VodConfig.get().getSites().stream().filter(site -> site.isSearchable()).forEach(site -> futures.add(Task.largeExecutor().submit(() -> VodBrowse.search(site, query.trim()))));
+        Site home = VodConfig.get().getHome();
+        if (home != null && home.isSearchable()) {
+            futures.add(Task.largeExecutor().submit(() -> VodBrowse.search(home, query.trim())));
+        }
         return futures;
     }
 
@@ -112,7 +118,7 @@ final class BrowseSearch {
 
     @NonNull
     static ImmutableList<MediaItem> getResults(@NonNull String query, int page, int pageSize) {
-        return BrowseTree.page(results.getOrDefault(key(query), ImmutableList.of()), page, pageSize);
+        return BrowseTree.page(results.getOrDefault(cacheKey(key(query)), ImmutableList.of()), page, pageSize);
     }
 
     @Nullable
@@ -128,5 +134,11 @@ final class BrowseSearch {
 
     static String key(String query) {
         return Trans.t2s(query).trim().toLowerCase(Locale.ROOT);
+    }
+
+    private static String cacheKey(String keyword) {
+        Site home = VodConfig.get().getHome();
+        String source = home == null || TextUtils.isEmpty(home.getKey()) ? "" : home.getKey();
+        return source + "|" + keyword;
     }
 }

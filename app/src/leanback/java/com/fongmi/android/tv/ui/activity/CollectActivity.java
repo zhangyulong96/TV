@@ -115,15 +115,18 @@ public class CollectActivity extends BaseActivity {
     }
 
     private void saveKeyword() {
-        List<String> items = Setting.getKeyword().isEmpty() ? new ArrayList<>() : App.gson().fromJson(Setting.getKeyword(), TypeToken.getParameterized(List.class, String.class).getType());
+        String source = Setting.getCurrentSource();
+        String keyword = Setting.getKeyword(source);
+        List<String> items = keyword.isEmpty() ? new ArrayList<>() : App.gson().fromJson(keyword, TypeToken.getParameterized(List.class, String.class).getType());
         items.remove(getKeyword());
         items.add(0, getKeyword());
         if (items.size() > 9) items.remove(9);
-        Setting.putKeyword(App.gson().toJson(items));
+        Setting.putKeyword(source, App.gson().toJson(items));
     }
 
     private void setSites() {
-        mSites = VodConfig.get().getSites().stream().filter(Site::isSearchable).toList();
+        Site home = VodConfig.get().getHome();
+        mSites = home != null && home.isSearchable() ? List.of(home) : List.of();
     }
 
     private void setPager() {

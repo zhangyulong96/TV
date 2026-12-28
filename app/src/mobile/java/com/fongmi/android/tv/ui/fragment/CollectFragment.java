@@ -114,7 +114,8 @@ public class CollectFragment extends BaseFragment implements MenuProvider, Colle
     }
 
     private void setSites() {
-        mSites = VodConfig.get().getSites().stream().filter(Site::isSearchable).toList();
+        Site home = VodConfig.get().getHome();
+        mSites = home != null && home.isSearchable() ? List.of(home) : List.of();
     }
 
     private void setWidth() {
